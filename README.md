@@ -1,25 +1,35 @@
 # ccs — Claude Code Sessions
 
 A fast, local CLI for browsing, resuming, and starting [Claude Code](https://claude.com/claude-code)
-sessions. No hunting through hashed folder names, no network calls — just your
-sessions, grouped by project, one command away.
+sessions. No hunting through hashed folder names, no `claude --resume` guesswork,
+no network calls — just your sessions, grouped by project, one command away.
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
-```
-$ ccs ls
-3 project(s), 12 session(s)
+**`ccs ls`** — every project and session, grouped, newest first:
 
-my-api  (5)  /home/you/code/my-api
-  ●   add rate limiting to the auth endpoints   a1b2c3d4   just now   main
-      fix flaky integration test                9f8e7d6c   2h ago     main
-      ...
+![Grouped list of every project and session](docs/ccs-ls.png)
 
-web-app  (4)  /home/you/code/web-app
-      wire up the dashboard charts              4d5e6f70   1d ago     develop
-      ...
-```
+## Why
+
+Claude Code stores every session as a transcript under `~/.claude/projects/`, in
+folders with names like `C--Users-you-code-my--api`. Resuming the right one means
+either remembering a UUID or squinting at `claude --resume`'s list. `ccs` reads
+those transcripts directly and gives you a clean, fuzzy, keyboard-driven way to
+find and resume — or start — a session in seconds.
+
+## Features
+
+- **Interactive picker** — arrow-key through projects → sessions, with type-to-filter.
+- **Fuzzy everything** — `ccs go api` resumes the latest session in `my-api`; no full names.
+- **Resume or start fresh** — jump back into a session, or spin up a new one in any project.
+- **Readable listing** — grouped by project, newest first, with git branch, age, and a live-session marker.
+- **Rename sessions** — give them memorable names, stored in a sidecar ccs owns (your transcripts are never touched).
+- **Clean up orphans** — find (and optionally delete) sessions whose working directory is gone.
+- **Local & private** — reads local files and shells out to `claude`. No network calls, ever.
+- **One file, two deps** — `ccs.py` plus `rich` and `questionary`. Cross-platform.
 
 ## Install
 
@@ -27,11 +37,7 @@ web-app  (4)  /home/you/code/web-app
 pip install -e .
 ```
 
-This installs the dependencies and a `ccs` command. Requires Python 3.10+; the
-only dependencies are [`rich`](https://github.com/Textualize/rich) and
-[`questionary`](https://github.com/tmbo/questionary). Works on Windows, macOS,
-and Linux.
-
+This installs the dependencies and a `ccs` command. Requires Python 3.10+.
 Prefer an isolated install? [`pipx`](https://pipx.pypa.io) works too:
 
 ```bash
@@ -40,35 +46,46 @@ pipx install -e .
 
 ## Usage
 
-```
-ccs                     Interactive picker: choose project → session → resume (or start new)
-ccs ls                  List every project and session, grouped, newest first
-ccs ls api              Same, fuzzy-filtered to matching projects
-ccs go api              Resume the most recent session of the best-matching project
-ccs go a1b2c3d4         Resume a specific session by ID (or first few characters)
-ccs new                 Start a NEW session in the current directory
-ccs new api             Start a NEW session in the best-matching project's directory
-ccs rename a1b2c3d4 "rate limiting spike"       Give a session a custom name
-ccs clean               List orphaned sessions (dry run)
-ccs clean --go          Delete orphaned sessions, after confirmation
+| Command | What it does |
+| --- | --- |
+| `ccs` | Interactive picker: browse projects → sessions, then resume or start new |
+| `ccs ls [filter]` | List all projects and sessions, grouped, newest first (optional fuzzy filter) |
+| `ccs go <fuzzy\|id>` | Resume — a fuzzy project (its most recent session) or a session ID / prefix |
+| `ccs new [fuzzy]` | Start a new session — in the current directory, or a fuzzy-matched project |
+| `ccs rename <id> <name>` | Give a session a custom name |
+| `ccs clean [--go]` | Find sessions whose working directory is gone; `--go` deletes after confirmation |
+
+```bash
+ccs ls api            # list only projects matching "api"
+ccs go api            # resume the most recent session in the best "api" match
+ccs go a1b2c3d4       # resume a specific session by ID (or first few chars)
+ccs new               # new session in the current directory
+ccs new payments      # new session in the "payments-service" directory
+ccs rename a1b2c3d4 "rate limiting spike"
+ccs clean             # dry run — just shows orphans
 ```
 
-Fuzzy matching works everywhere a name is expected — `api` matches `my-api`,
+Fuzzy matching works anywhere a name is expected — `api` matches `my-api`,
 `pay` matches `payments-service`. You never type the hashed folder name.
 
-### The interactive picker
+## The interactive picker
 
-Run `ccs` with no arguments. It's a two-step, arrow-key flow:
+Just run **`ccs`** (no arguments) for a two-step, keyboard-driven flow:
 
-1. **Pick a project** — aligned rows showing session count, last-active time, and
-   the working directory (`✗ missing` if it's gone). Or choose **`＋ New session
-   in the current directory`**.
-2. **Pick a session** to resume — each row shows a live `●` marker, the prompt
-   label, short ID, age, and git branch. Or choose **`＋ New session in <project>`**
-   to start fresh there, **`← Back`**, or **`✕ Quit`**.
+**1. Pick a project** — each row shows the session count, last-active time, and
+working directory (`✗ missing` if it's gone). Or start a brand-new session in the
+current directory.
 
-**Type to filter** either list, use **↑/↓** to move, **Enter** to open, and
-**Ctrl+C** to bail out.
+![ccs — the project picker](docs/ccs-picker-projects.png)
+
+**2. Pick a session** to resume — each row shows a live `●` marker, the prompt
+label, short ID, age, and git branch. Or start a new session right in that
+project, go back, or quit.
+
+![ccs — the session picker after choosing a project](docs/ccs-picker-sessions.png)
+
+**Type to filter** either list, **↑/↓** to move, **Enter** to open, **Ctrl+C** to
+bail out.
 
 ## How it works
 
@@ -86,28 +103,30 @@ Run `ccs` with no arguments. It's a two-step, arrow-key flow:
 - **Resuming** launches `claude --resume <id>` from the session's original
   working directory; **new** launches `claude` in the chosen directory.
 
-## Notes and design choices
+## Configuration
 
-- **Local only.** ccs never makes a network call. It reads Claude Code's own
-  files and shells out to the `claude` binary — nothing else.
-- **Rename is non-destructive.** Custom names live in a sidecar file that ccs
-  owns, `~/.claude/ccs-names.json` (`{session-id: name}`). Claude's own
-  transcripts are never modified. Delete that file to revert every session to its
-  derived label.
+| Variable | Effect |
+| --- | --- |
+| `CCS_CLAUDE_BIN` / `CLAUDE_BIN` | Full path to the `claude` executable, if it isn't on your PATH |
+| `CLAUDE_CONFIG_DIR` | Use a non-default Claude Code config directory (ccs honours the same variable Claude Code does) |
+| `CCS_DRY_RUN=1` | Print the `claude` command that would run instead of launching it |
+
+ccs finds the `claude` binary automatically: it checks the variables above, then
+your PATH, then common install locations (`~/.local/bin`, the Windows
+desktop-managed copy, the npm global bin, and the usual Unix prefixes).
+
+## Design notes
+
+- **Rename is non-destructive.** Custom names live in a sidecar file ccs owns,
+  `~/.claude/ccs-names.json` (`{session-id: name}`). Claude's own transcripts are
+  never modified — delete that file to revert every session to its derived label.
 - **Orphan = working directory gone.** `ccs clean` flags sessions whose `cwd` no
-  longer exists on disk. UNC / network paths (e.g. `\\wsl.localhost\...`) are
-  treated as unverifiable and are **never** flagged — a stopped WSL instance or
-  unmounted share must not make a real session look orphaned. `--go` deletes the
-  transcript and its sidecar data folder, and only after you confirm.
-- **Finding `claude`.** ccs looks, in order, at `$CCS_CLAUDE_BIN` / `$CLAUDE_BIN`,
-  then your PATH, then common install locations (`~/.local/bin`, the Windows
-  desktop-managed copy, the npm global bin, and the usual Unix prefixes). If it
-  can't be found, set `CCS_CLAUDE_BIN` to the full path of the `claude`
-  executable.
-- **`CCS_DRY_RUN=1`** prints the `claude` command that would run instead of
-  launching it — handy for checking resolution.
-- **Custom config dir.** If you run Claude Code with a non-default
-  `CLAUDE_CONFIG_DIR`, ccs honours the same variable.
+  longer exists. UNC / network paths (e.g. `\\wsl.localhost\...`) are treated as
+  unverifiable and are **never** flagged — a stopped WSL instance or unmounted
+  share must not make a real session look orphaned. `--go` deletes the transcript
+  and its sidecar data folder, and only after you confirm.
+- **Local only.** ccs reads Claude Code's own files and shells out to `claude`.
+  It makes no network calls.
 
 ## Troubleshooting
 
@@ -122,28 +141,27 @@ isn't on your PATH — add it, or use `pipx`, which manages PATH for you.
 Some locked-down Windows machines have a security policy (e.g. an Attack Surface
 Reduction rule) that blocks newly-created `.exe` files in your user profile —
 including pip's generated `ccs.exe`. You can work around it *without changing any
-security settings*, because a script shim isn't a PE executable. Either:
+security settings*, because a script shim isn't a PE executable. Either add a
+function to your PowerShell profile (`$PROFILE`):
 
-- Add a function to your PowerShell profile (`$PROFILE`):
+```powershell
+function ccs { python -X utf8 "<path-to>\ccs.py" @args }
+```
 
-  ```powershell
-  function ccs { python -X utf8 "<path-to>\ccs.py" @args }
-  ```
+or drop a `ccs.cmd` in a folder on your PATH:
 
-- Or drop a `ccs.cmd` in a folder that's on your PATH:
-
-  ```bat
-  @echo off
-  python -X utf8 "<path-to>\ccs.py" %*
-  ```
+```bat
+@echo off
+python -X utf8 "<path-to>\ccs.py" %*
+```
 
 Replace `<path-to>` with wherever you cloned this repo.
 
 ## Contributing
 
 Issues and PRs welcome. The whole tool is a single file, `ccs.py`, with no
-dependencies beyond `rich` and `questionary` — keep it that way unless there's a
-strong reason not to.
+dependencies beyond `rich` and `questionary` — please keep it that way unless
+there's a strong reason not to.
 
 ## License
 
