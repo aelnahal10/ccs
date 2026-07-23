@@ -33,15 +33,27 @@ find and resume (or start) a session in seconds.
 
 ## Install
 
+The easiest way, straight from GitHub (no clone needed):
+
 ```bash
-pip install -e .
+pipx install git+https://github.com/aelnahal10/ccs
 ```
 
-This installs the dependencies and a `ccs` command. Requires Python 3.10+.
-Prefer an isolated install? [`pipx`](https://pipx.pypa.io) works too:
+[`pipx`](https://pipx.pypa.io) installs it in its own isolated environment and puts
+`ccs` on your PATH. Plain `pip` works too:
 
 ```bash
-pipx install -e .
+pip install git+https://github.com/aelnahal10/ccs
+```
+
+Requires Python 3.10+; the only dependencies are `rich` and `questionary`.
+
+### From source (for development)
+
+```bash
+git clone https://github.com/aelnahal10/ccs
+cd ccs
+pip install -e .
 ```
 
 ## Usage
